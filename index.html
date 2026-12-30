@@ -202,6 +202,7 @@ aside{position:relative}
 @media(prefers-reduced-motion:no-preference){
  main.detail.switching #infoBody :is(h3,p,dt,dd,.visit){animation:none}
 }
+.outgoing{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:1;background:#F2CC8F}
 </style>
 <h1><img class="summer" src="work-1.png" alt="Summer"><img class="bai" src="work-2.png" alt="Bai"></h1>
 <main><aside><nav><button id="back" aria-label="Back to About Me"><img src="work-3.png" alt="About Me"></button></nav>
@@ -233,7 +234,12 @@ function syncControls(){
  playButton.hidden=clip.hidden||detail
  playButton.textContent=clip.paused?'Play':'Pause'
 }
-function startClip(){clip.play().catch(syncControls)}
+function startClip(){clip.play().catch(()=>{
+ syncControls()
+ if(!clip.hidden)reveal()
+})}
+function revealClip(){if(!clip.hidden)reveal()}
+clip.onloadeddata=clip.onplaying=clip.onerror=revealClip
 clip.onplay=clip.onpause=syncControls
 playButton.onclick=()=>clip.paused?startClip():clip.pause()
 let index=0,detail=false,requested=0,revision=0
@@ -268,14 +274,57 @@ async function readyImage(url,token){
  }
  return token===revision?img:null
 }
+// Fade one opaque composite over the new frame so the card never flashes through.
+const fadeTiming={duration:400,easing:'ease-in-out'}
+let overlay=null
+function holdFrame(){
+ const previous=overlay
+ if(reduce.matches||!$('label').textContent){
+  previous?.remove()
+  overlay=null
+  return
+ }
+ const media=clip.hidden?$('art'):clip
+ const w=media.videoWidth||media.naturalWidth,h=media.videoHeight||media.naturalHeight
+ if(!w||!h||(media===clip&&clip.readyState<2))return
+ const layer=document.createElement('canvas')
+ const ratio=Math.min(2,devicePixelRatio,1600/Math.max(frame.clientWidth,frame.clientHeight))
+ const width=layer.width=Math.round(frame.clientWidth*ratio)
+ const height=layer.height=Math.round(frame.clientHeight*ratio)
+ const ctx=layer.getContext('2d')
+ if(!ctx||!width||!height)return
+ ctx.fillStyle='#F2CC8F'
+ ctx.fillRect(0,0,width,height)
+ const scale=Math.min(width/w,height/h)
+ try{
+  ctx.drawImage(media,(width-w*scale)/2,(height-h*scale)/2,w*scale,h*scale)
+  if(previous){
+   ctx.globalAlpha=Number(getComputedStyle(previous).opacity)
+   ctx.drawImage(previous,0,0,width,height)
+  }
+ }catch{return}
+ layer.className='outgoing'
+ layer.setAttribute('aria-hidden','true')
+ frame.append(layer)
+ previous?.remove()
+ overlay=layer
+}
+function reveal(){
+ const layer=overlay
+ if(!layer||layer.getAnimations().length)return
+ const fade=layer.animate([{opacity:1},{opacity:0}],fadeTiming)
+ fade.onfinish=()=>{
+  layer.remove()
+  if(overlay===layer)overlay=null
+ }
+}
 function displayImage(img,alt){
  const old=$('art')
  img.alt=alt
  img.id='art'
  img.hidden=false
  if(old!==img)old.replaceWith(img)
- img.getAnimations().forEach(a=>a.cancel())
- if(!reduce.matches)img.animate([{opacity:.78},{opacity:1}],{duration:200,easing:'ease-out'})
+
 }
 const dots=projects.map(([,name],i)=>{
  const button=document.createElement('button'),tip=document.createElement('span')
@@ -296,7 +345,11 @@ async function selectView(i){
  const token=++revision
  const img=await readyImage(url,token)
  if(!img||token!==revision)return
- displayImage(img,projects[index][1]+' — '+caption)
+ if(img!==$('art')){
+  holdFrame()
+  displayImage(img,projects[index][1]+' — '+caption)
+  reveal()
+ }
  Array.from(views.children).forEach((button,j)=>button.setAttribute('aria-pressed',String(j===viewIndex)))
 
 }
@@ -329,8 +382,9 @@ if(!movie){
  const first=Array.isArray(url)?url[0]:[type,url]
  const img=$('label').textContent?await readyImage(first[1],token):prepare(first[1])
  if(!img||token!==revision)return
+ holdFrame()
  displayImage(img,name+' — '+first[0])
-}
+}else holdFrame()
 index=requested
 views.hidden=!Array.isArray(url)
 views.replaceChildren()
@@ -350,9 +404,11 @@ if(movie){
  clip.muted=true
  clip.preload='auto'
  if(!reduce.matches)startClip()
+ if(clip.readyState>=2||reduce.matches)reveal()
 }else{
  if(!clip.paused)clip.pause()
  if(clip.currentTime)clip.currentTime=0
+ reveal()
 
 }
 syncControls()
@@ -367,7 +423,7 @@ if(detail&&!transition)fitInfo()
 if(detail&&!transition&&!reduce.matches){
  const body=$('infoBody')
  body.getAnimations().forEach(a=>a.cancel())
- body.animate([{opacity:.65},{opacity:1}],{duration:200,easing:'ease-out'})
+ body.animate([{opacity:.35},{opacity:1}],fadeTiming)
 }
 }
 let transition
