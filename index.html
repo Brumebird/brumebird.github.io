@@ -110,12 +110,16 @@ h2 img{height:clamp(19px,1.98vw,42px)}#bio{padding-top:10.5svh}#bio h2{margin-bo
 header,footer{display:flex;align-items:center;justify-content:space-between;font-size:clamp(14px,1.25vw,23px);gap:6px}header a{padding-top:.25em}#frame{position:relative;min-height:0;flex:1;isolation:isolate;overflow:hidden;touch-action:pan-x pinch-zoom}#art{width:100%;height:100%;object-fit:contain;object-position:center;position:absolute;inset:0;z-index:-2}#open{position:absolute;inset:0;width:100%;cursor:zoom-in}
 section{position:relative;--rail:clamp(28px,2.5vw,54px);padding-inline:max(var(--pad),var(--rail))}
 #dots{position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;z-index:2;opacity:.9}
-#dots button{position:relative;display:grid;place-items:center;width:var(--rail);height:clamp(26px,2.2vw,44px)}
+#dots button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;position:relative;display:grid;place-items:center;width:var(--rail);height:clamp(26px,2.2vw,44px)}
 #dots button::before{content:"";width:clamp(12px,1.42vw,30px);aspect-ratio:1;border-radius:50%;background:#E07A5F;transition:transform .16s}
 #dots button[aria-current=true]::before{outline:1.5px solid #E07A5F;outline-offset:2px}
 #dots span{position:absolute;left:100%;top:50%;transform:translate(-5px,-50%);visibility:hidden;opacity:0;transition:opacity .16s,transform .16s;background:#f4f1de;color:#171310;border-radius:20px;padding:.55em 1em .4em;white-space:nowrap;font-size:clamp(14px,1.15vw,22px);pointer-events:none;box-shadow:0 2px 12px #0001}
-#dots button:is(:hover,:focus-visible) span{visibility:visible;opacity:1;transform:translate(0,-50%)}
-#dots button:is(:hover,:focus-visible)::before{transform:scale(1.12)}
+#dots button:focus-visible span{visibility:visible;opacity:1;transform:translate(0,-50%)}
+#dots button:focus-visible::before{transform:scale(1.12)}
+@media(hover:hover) and (pointer:fine){
+#dots button:hover span{visibility:visible;opacity:1;transform:translate(0,-50%)}
+#dots button:hover::before{transform:scale(1.12)}
+}
 footer{margin-block:calc(var(--pad)*-.35);min-height:24px}
 @media(pointer:coarse){#dots button{height:min(40px,6svh)}section{--rail:34px}}
 @media(max-width:380px){section{padding-right:14px}header h2 img{height:16px}}
@@ -123,7 +127,7 @@ footer{margin-block:calc(var(--pad)*-.35);min-height:24px}
 #info{display:none}.detail nav,.detail #info{display:block}.detail #bio,.detail #open{display:none}h3{font:700 clamp(28px,4vw,80px)/1.04 Arial;letter-spacing:-.055em;margin:.7em 0}dl{font-size:.83em}dt{font-size:.75em;border-top:1px solid #0004;padding-top:.75em}dd{margin:.28em 0 .85em}
 @media(max-width:740px) and (orientation:portrait), (max-width:560px){
 .summer{width:84%;left:6%;margin-top:-18vw}.bai{width:31%;margin-top:4vw}
-main{height:auto;display:flex;flex-direction:column;padding:10px;gap:10px}article{flex:auto}#bio{padding-top:3svh}#bio h2{margin-bottom:5svh}p{max-width:none}section{height:80svh;min-height:430px;flex:none}.detail aside{max-height:42svh;gap:7px}.detail section{min-height:0;height:calc(58svh - 30px)}nav{padding-block:9px}h3{margin:0 0 10px;font-size:24px}dl{margin:0;display:flex;flex-wrap:wrap;gap:8px 20px}dt{display:none}dd{margin:0}#info p{font-size:16px;margin-bottom:10px}header a{font-size:13px}#frame{touch-action:pan-y pinch-zoom}.detail #frame{touch-action:pan-x pinch-zoom}}
+main{height:auto;display:flex;flex-direction:column;padding:10px;gap:10px}article{flex:auto}#bio{padding-top:3svh}#bio h2{margin-bottom:5svh}p{max-width:none}section{height:80svh;min-height:430px;flex:none}.detail aside{height:42svh;gap:7px}.detail article{flex:1}.detail section{min-height:0;height:calc(58svh - 30px)}nav{padding-block:9px}h3{margin:0 0 10px;font-size:24px}dl{margin:0;display:flex;flex-wrap:wrap;gap:8px 20px}dt{display:none}dd{margin:0}#info p{font-size:16px;margin-bottom:10px}header a{font-size:13px}#frame{touch-action:pan-y pinch-zoom}.detail #frame{touch-action:pan-x pinch-zoom}}
 @media(max-height:500px) and (min-width:561px){body{--pad:15px}#bio{padding-top:4vh}#bio h2{margin-bottom:7vh}section{gap:10px}footer{margin-block:-4px}}
 
 @media (prefers-reduced-motion:no-preference){
@@ -195,6 +199,9 @@ aside{position:relative}
 @media(min-width:741px){
  #info h3{font-size:clamp(28px,3.7vw,80px)}
 }
+@media(prefers-reduced-motion:no-preference){
+ main.detail.switching #infoBody :is(h3,p,dt,dd,.visit){animation:none}
+}
 </style>
 <h1><img class="summer" src="work-1.png" alt="Summer"><img class="bai" src="work-2.png" alt="Bai"></h1>
 <main><aside><nav><button id="back" aria-label="Back to About Me"><img src="work-3.png" alt="About Me"></button></nav>
@@ -229,26 +236,69 @@ function syncControls(){
 function startClip(){clip.play().catch(syncControls)}
 clip.onplay=clip.onpause=syncControls
 playButton.onclick=()=>clip.paused?startClip():clip.pause()
-let index=0,detail=false
+let index=0,detail=false,requested=0,revision=0
+const pictures=new Map()
+function prepare(url){
+ if(!pictures.has(url)){
+  const img=new Image()
+  img.decoding='async'
+  img.src=url
+  pictures.set(url,img)
+ }
+ return pictures.get(url)
+}
+window.addEventListener('load',()=>{
+ if(navigator.connection?.saveData)return
+ for(const [,,,,source] of projects){
+  if(!source)continue
+  for(const [,url] of Array.isArray(source)?source:[['',source]]){
+   prepare(url).decode().catch(()=>{})
+  }
+ }
+ clip.preload='auto'
+},{once:true})
+async function readyImage(url,token){
+ const img=prepare(url)
+ try{await img.decode()}catch{
+  if(!img.naturalWidth){
+   pictures.delete(url)
+   if(token===revision)requested=index
+   return null
+  }
+ }
+ return token===revision?img:null
+}
+function displayImage(img,alt){
+ const old=$('art')
+ img.alt=alt
+ img.id='art'
+ img.hidden=false
+ if(old!==img)old.replaceWith(img)
+ img.getAnimations().forEach(a=>a.cancel())
+ if(!reduce.matches)img.animate([{opacity:.78},{opacity:1}],{duration:200,easing:'ease-out'})
+}
 const dots=projects.map(([,name],i)=>{
  const button=document.createElement('button'),tip=document.createElement('span')
  button.setAttribute('aria-label',name)
  tip.textContent=name
  button.append(tip)
- button.onclick=()=>show(i-index)
+ button.onclick=()=>show(i-requested)
  $('dots').append(button)
  return button
 })
 let viewIndex=0
 const views=$('views')
-function selectView(i,animate=true){
+async function selectView(i){
  const group=projects[index][4]
  viewIndex=(i+group.length)%group.length
  const [caption,url]=group[viewIndex]
- $('art').src=url
- $('art').alt=projects[index][1]+' — '+caption
+ requested=index
+ const token=++revision
+ const img=await readyImage(url,token)
+ if(!img||token!==revision)return
+ displayImage(img,projects[index][1]+' — '+caption)
  Array.from(views.children).forEach((button,j)=>button.setAttribute('aria-pressed',String(j===viewIndex)))
- if(animate&&!reduce.matches)$('art').animate([{opacity:.35},{opacity:1}],{duration:520,easing:'ease-out'})
+
 }
 function fitInfo(){
  const info=$('info'),body=$('infoBody')
@@ -268,10 +318,20 @@ if(typeof ResizeObserver!=='undefined'){
  cardSize.observe(document.querySelector('article'))
  document.fonts.ready.then(()=>{if(detail&&!transition)fitInfo()})
 }
-function show(step=0){
-let n=projects.length;index=(index+step+n)%n
-let [type,name,date,desc,url]=projects[index]
+async function show(step=0){
+const n=projects.length
+requested=(requested+step+n)%n
+const token=++revision
+if(requested===index&&$('label').textContent)return
+const [type,name,date,desc,url]=projects[requested]
 const movie=url===null
+if(!movie){
+ const first=Array.isArray(url)?url[0]:[type,url]
+ const img=$('label').textContent?await readyImage(first[1],token):prepare(first[1])
+ if(!img||token!==revision)return
+ displayImage(img,name+' — '+first[0])
+}
+index=requested
 views.hidden=!Array.isArray(url)
 views.replaceChildren()
 if(!views.hidden){
@@ -281,7 +341,8 @@ if(!views.hidden){
   btn.onclick=()=>selectView(i)
   views.append(btn)
  })
- selectView(0,false)
+ viewIndex=0
+ Array.from(views.children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===0)))
 }
 $('art').hidden=movie
 clip.hidden=!movie
@@ -292,22 +353,28 @@ if(movie){
 }else{
  if(!clip.paused)clip.pause()
  if(clip.currentTime)clip.currentTime=0
- if(views.hidden){$('art').src=url;$('art').alt=name+' — '+type}
+
 }
 syncControls()
 $('open').ariaLabel='View '+name
 dots.forEach((dot,i)=>dot.setAttribute('aria-current',String(i===index)))
 $('label').textContent='0'+(index+1)+' / 0'+n+'　'+name+' · '+date.slice(-4)
+main.classList.toggle('switching',detail&&!transition)
 if(detail||transition)$('info').scrollTop=0
 $('infoBody').innerHTML='<h3>'+name+'</h3><p>'+desc+'</p><dl><dt>Format</dt><dd>'+type+'</dd><dt>Created</dt><dd>'+date+'</dd><dt>Context</dt><dd>Student project'+(movie?' · Yoobee College, Level 4 · Merit':'')+'</dd></dl>'
 if(name==='Matariki Celebration Webpage')$('infoBody').innerHTML+='<a class="visit" href="https://summers-exceptional-site-a25918.webflow.io/" target="_blank" rel="noopener noreferrer">Visit website <svg class="outbound" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 17 3M5 3h12v12"/></svg></a>'
 if(detail&&!transition)fitInfo()
-if(!movie&&!reduce.matches)$('art').animate([{opacity:.45,transform:'translateY('+Math.sign(step)*18+'px)'},{opacity:1,transform:'none'}],{duration:320})
+if(detail&&!transition&&!reduce.matches){
+ const body=$('infoBody')
+ body.getAnimations().forEach(a=>a.cancel())
+ body.animate([{opacity:.65},{opacity:1}],{duration:200,easing:'ease-out'})
+}
 }
 let transition
 function toggle(on){
  if(transition){transition.to=on?1:0;return}
  if(on===detail)return
+ main.classList.remove('switching')
  const card=document.querySelector('article'),aside=card.parentElement,nav=$('back').parentElement
  const mobileView=mobile.matches
  function finish(){
